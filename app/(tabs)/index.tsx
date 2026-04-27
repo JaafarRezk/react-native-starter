@@ -1,98 +1,162 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Animated, Pressable, StatusBar, Dimensions } from "react-native";
+import { useRouter } from "expo-router";
+import React, { useEffect, useRef } from "react";
+import { Ionicons } from "@expo/vector-icons";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const { width, height } = Dimensions.get("window");
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
+  
+  // Background blobs
+  const blob1 = useRef(new Animated.Value(0)).current;
+  const blob2 = useRef(new Animated.Value(0)).current;
+  
+  // Intro animation
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+      Animated.timing(slideAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
+    ]).start();
+
+    const blobLoop = () => {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(blob1, { toValue: 1, duration: 4000, useNativeDriver: true }),
+          Animated.timing(blob1, { toValue: 0, duration: 4000, useNativeDriver: true }),
+        ])
+      ).start();
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(blob2, { toValue: 1, duration: 5500, useNativeDriver: true }),
+          Animated.timing(blob2, { toValue: 0, duration: 5500, useNativeDriver: true }),
+        ])
+      ).start();
+    };
+    blobLoop();
+  }, []);
+
+  const blob1Y = blob1.interpolate({ inputRange: [0, 1], outputRange: [0, -20] });
+  const blob2Y = blob2.interpolate({ inputRange: [0, 1], outputRange: [0, 15] });
+
+  return (
+    <View style={s.root}>
+      <StatusBar barStyle="light-content" />
+      <Animated.View style={[s.blob1, { transform: [{ translateY: blob1Y }] }]} />
+      <Animated.View style={[s.blob2, { transform: [{ translateY: blob2Y }] }]} />
+
+      <Animated.View style={[s.container, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+        <View style={s.header}>
+          <Text style={s.greeting}>Good morning,</Text>
+          <Text style={s.subGreeting}>How can we help today?</Text>
+        </View>
+
+        <View style={s.cardGrid}>
+          <Pressable style={s.card} onPress={() => router.push("/(tabs)/doctors")}>
+            <View style={[s.iconBox, { backgroundColor: "rgba(59, 130, 246, 0.15)" }]}>
+              <Ionicons name="medical" size={32} color="#3B82F6" />
+            </View>
+            <Text style={s.cardTitle}>Find Doctor</Text>
+            <Text style={s.cardDesc}>Search & book appointments directly.</Text>
+          </Pressable>
+
+          <Pressable style={s.card} onPress={() => router.push("/(tabs)/questions")}>
+            <View style={[s.iconBox, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
+              <Ionicons name="chatbubbles" size={32} color="#10B981" />
+            </View>
+            <Text style={s.cardTitle}>Ask a Question</Text>
+            <Text style={s.cardDesc}>Get medical advice from specialists.</Text>
+          </Pressable>
+
+          <Pressable style={s.card} onPress={() => router.push("/(tabs)/bookings")}>
+            <View style={[s.iconBox, { backgroundColor: "rgba(245, 158, 11, 0.15)" }]}>
+              <Ionicons name="calendar-sharp" size={32} color="#F59E0B" />
+            </View>
+            <Text style={s.cardTitle}>My Bookings</Text>
+            <Text style={s.cardDesc}>View your upcoming medical visits.</Text>
+          </Pressable>
+        </View>
+      </Animated.View>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+const s = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#080B14",
   },
-  stepContainer: {
-    gap: 8,
+  blob1: {
+    position: "absolute",
+    top: -60,
+    left: -80,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: "#1A3A6B",
+    opacity: 0.3,
+  },
+  blob2: {
+    position: "absolute",
+    top: height / 2,
+    right: -100,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: "#0D2F5E",
+    opacity: 0.25,
+  },
+  container: {
+    flex: 1,
+    padding: 24,
+    paddingTop: 80,
+  },
+  header: {
+    marginBottom: 32,
+  },
+  greeting: {
+    fontSize: 32,
+    fontWeight: "800",
+    color: "#FFFFFF",
+    letterSpacing: -0.5,
+  },
+  subGreeting: {
+    fontSize: 16,
+    color: "#4A6FA5",
+    marginTop: 6,
+    fontWeight: "500",
+  },
+  cardGrid: {
+    gap: 16,
+  },
+  card: {
+    backgroundColor: "rgba(15, 22, 36, 0.8)",
+    borderRadius: 20,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: "#1A2744",
+    flexDirection: "column",
+  },
+  iconBox: {
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  cardTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#FFFFFF",
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  cardDesc: {
+    fontSize: 14,
+    color: "#94A3B8",
+    lineHeight: 20,
   },
 });

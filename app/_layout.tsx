@@ -1,24 +1,74 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import { useEffect, useCallback } from "react";
+import { Slot, useRouter, useSegments } from "expo-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import { storage } from "@/lib/storage";
+import { useAuthStore } from "@/store/authStore";
+import React from "react";
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+// ─── Env guard — fail loudly in dev if a URL is missing ──────────────────────
+const REQUIRED_ENV = [
+  "EXPO_PUBLIC_API_GATEWAY_URL",
+  "EXPO_PUBLIC_HOME_API_URL",
+  "EXPO_PUBLIC_SOCIAL_API_URL",
+  "EXPO_PUBLIC_BOOKING_API_URL",
+  "EXPO_PUBLIC_NOTIFICATION_API_URL",
+] as const;
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+REQUIRED_ENV.forEach((key) => {
+  if (!process.env[key]) {
+    throw new Error(`[Config] Missing required env variable: ${key}`);
+  }
+});
 
+// ─── Auth guard ───────────────────────────────────────────────────────────────
+function AuthGuard() {
+  const { isAuthenticated, needsCompletion, setTokens } = useAuthStore();
+  const router = useRouter();
+  const segments = useSegments();
+
+  const handleRouting = useCallback(async () => {
+    const token = await storage.getAccessToken();
+
+    // Hydrate Zustand from SecureStore on first load
+    if (token && !isAuthenticated) {
+      setTokens(token);
+    }
+
+    const inAuthGroup = segments[0] === "auth";
+    const inRegisterPage = segments[1] === "register";
+
+    // No token at all — send to phone entry
+    if (!token && !inAuthGroup) {
+      router.replace("/auth/phone");
+      return;
+    }
+
+    // Token exists but profile is incomplete — keep on register page only
+    if (token && needsCompletion && !inRegisterPage) {
+      router.replace("/auth/register");
+      return;
+    }
+
+    // Token exists, profile complete, but sitting on an auth page — go home
+    if (token && !needsCompletion && inAuthGroup) {
+      router.replace("/(tabs)");
+      return;
+    }
+  }, [isAuthenticated, needsCompletion, segments]);
+
+  useEffect(() => {
+    handleRouting();
+  }, [handleRouting]);
+
+  return <Slot />;
+}
+
+// ─── Root layout ──────────────────────────────────────────────────────────────
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthGuard />
+    </QueryClientProvider>
   );
 }
